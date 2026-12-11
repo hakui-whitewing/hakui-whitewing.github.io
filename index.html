@@ -147,6 +147,14 @@ function fromHome(q) { return q.get("home") === "1" || isApp(); }
 /* Safariで普通に開いたとき：すぐには移らず、ホーム画面への追加を案内する（移ってしまうと連絡ページの方が追加されるため）。
  * ホーム画面のアプリはSafariと保存場所が別なので、Safariでログイン済みなら「引き継ぎの合言葉」（1時間・1回だけ）をアイコンのURLに入れておく */
 function showInstall(ev) {
+  if (/ Line\//i.test(navigator.userAgent)) { // LINEの中のブラウザでは「ホーム画面に追加」ができないので、Safari／Chromeへ
+    main.innerHTML = "<p>いまLINEの中で開いています。<br>ホーム画面に追加するには、<b>Safari（Androidは Chrome）</b>で開いてください。</p>" +
+      '<a class="btn" href="' + esc(HERE + "?openExternalBrowser=1") + '">Safari（Chrome）で開く</a>' +
+      '<p class="small">切り替わらないときは、画面の下（または右上）のメニューから「Safariで開く」「ブラウザで開く」を選んでください。</p>' +
+      '<a class="sub" href="#" id="stay">このままLINEの中で連絡ページを開く</a>';
+    document.getElementById("stay").addEventListener("click", function (e) { e.preventDefault(); openWithPass(ev); });
+    return;
+  }
   try { history.replaceState(null, "", HERE + "?home=1"); } catch (e) { } // アイコンにはこのURLが覚えられる
   var ses = LS.get("ww_ses");
   if (!ses) { // まだログインしていない：先にSafariでログインしてから案内する

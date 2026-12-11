@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>連絡ページをアイコン1つで開く方法</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5fa8d3">
+<link rel="icon" type="image/png" href="icon-180.png">
+<style>
+  :root{--sax:#5fa8d3;--ink:#1d3a52;--soft:#eef6fb;--line:#06c755;--ng:#c0392b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--soft);color:var(--ink);font-size:16px;line-height:1.75;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:28px 18px 48px}
+  header{text-align:center}
+  header img{width:72px;height:72px;border-radius:17px;box-shadow:0 3px 10px rgba(29,58,82,.18)}
+  h1{font-size:21px;line-height:1.45;margin:12px 0 4px}
+  .lead{font-size:14px;color:#456;margin:0}
+  .card{background:#fff;border-radius:14px;padding:16px 16px 12px;margin:18px 0;box-shadow:0 1px 4px rgba(29,58,82,.08)}
+  h2{font-size:17px;margin:0 0 8px;padding-left:10px;border-left:5px solid var(--sax);line-height:1.4}
+  .cmp{display:flex;gap:10px;font-size:14px}
+  .cmp div{flex:1;border-radius:10px;padding:10px}
+  .cmp .old{background:#f3f4f6}.cmp .new{background:#e7f6ee}
+  .cmp b{display:block;font-size:13px;margin-bottom:2px}
+  ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+  ol.steps>li{counter-increment:s;position:relative;padding:0 0 14px 40px}
+  ol.steps>li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;border-radius:50%;
+    background:var(--sax);color:#fff;font-weight:bold;text-align:center;line-height:28px;font-size:15px}
+  .small{font-size:13px;color:#567}
+  .btn{display:block;text-align:center;margin:10px 0 4px;padding:14px 10px;border-radius:12px;background:var(--sax);
+    color:#fff;font-weight:bold;font-size:16px;text-decoration:none}
+  .warn{background:#fff6e5;border-radius:10px;padding:10px 12px;font-size:14px;margin:6px 0}
+  .warn.line{background:#e7f6ee}
+  .ico{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;
+    background:#eef2f6;vertical-align:-7px;margin:0 2px}
+  .mock{display:flex;align-items:center;gap:10px;background:#f6f8fa;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px}
+  .mock img{width:44px;height:44px;border-radius:10px}
+  .sw{display:inline-block;width:34px;height:20px;border-radius:10px;background:#34c759;position:relative;vertical-align:-5px}
+  .sw::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+  details{margin:8px 0;border-top:1px solid #e5eaef;padding-top:8px}
+  summary{font-weight:bold;cursor:pointer}
+  details p{margin:6px 0 0;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="apple-touch-icon.png" alt="">
+    <h1>連絡ページを<br>アイコン1つで開く方法</h1>
+    <p class="lead">羽咋ホワイトウイング 連絡ページ（希望する方のみ）</p>
+  </header>
+
+  <div class="warn line" id="inLine" hidden>
+    いまLINEの中でこのページを開いています。ホーム画面への追加はLINEの中ではできないので、
+    下の「入口ページを開く」ボタンで<b>Safari（Androidは Chrome）</b>に切り替えてください。
+  </div>
+
+  <div class="card">
+    <h2>なにが変わるの？</h2>
+    <div class="cmp">
+      <div class="old"><b>今まで</b>開くたびにログイン画面 →「LINEでひらく」→ LINEアプリに切り替わって戻る</div>
+      <div class="new"><b>新しい入口</b>ホーム画面のアイコンを押すだけ。数秒で連絡ページが開きます</div>
+    </div>
+    <p class="small">中身（予定・出欠・注文など）は今までと同じです。今までの開き方もそのまま使えるので、移らなくても困ることはありません。</p>
+  </div>
+
+  <div class="card">
+    <h2>iPhone の手順（3分ほど）</h2>
+    <ol class="steps">
+      <li><b>Safari で入口ページを開く</b><br>
+        <a class="btn" id="goEntry" href="./?openExternalBrowser=1">入口ページを開く</a>
+        <span class="small">LINEから開いた場合も、このボタンで Safari に切り替わります。</span></li>
+      <li><b>「LINEでログイン」を押す</b><br>
+        <span class="small">初めての方だけ、LINEの「許可する」の画面が出ます。</span></li>
+      <li><b>「このページをホーム画面に追加してください」と出たら</b><br>
+        画面下の <span class="ico"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="#007aff" stroke-width="1.6"><path d="M8 11V1.5M4.5 5 8 1.5 11.5 5"/><path d="M5 8H2.5v8.5h11V8H11"/></svg></span>（共有）→「ホーム画面に追加」→ 右上の「追加」<br>
+        <span class="small">「ウェブアプリとして開く」<span class="sw"></span> はオンのままで大丈夫です。</span></li>
+      <li><b>ホーム画面のアイコンから開く</b>
+        <div class="mock"><img src="apple-touch-icon.png" alt=""><span>このアイコンです。<b>1時間以内に</b>一度開いてください（ログインがアイコンに引き継がれます）。</span></div></li>
+      <li><b>前のアイコンは削除してOK</b><br>
+        <span class="small">前のアイコンを長押し →「ブックマークを削除」。残しておいても使えます。</span></li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Android の手順</h2>
+    <ol class="steps">
+      <li><b>Chrome で入口ページを開く</b>（上の「入口ページを開く」ボタン）</li>
+      <li><b>「LINEでログイン」を押す</b></li>
+      <li><b>右上の ⋮ →「ホーム画面に追加」</b>（「アプリをインストール」と出る機種もあります）</li>
+      <li><b>ホーム画面のアイコンから開く</b></li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>こんなときは</h2>
+    <details><summary>アイコンから開いたら「LINEでログイン」が出た</summary>
+      <p>そのまま押してください。1回ログインすれば、次からは押すだけで開きます（追加してから1時間以上たってから初めて開いたときなどに出ます）。</p></details>
+    <details><summary>アイコンを消してしまった・機種を変えた</summary>
+      <p>もう一度、上の手順を最初からしてください。</p></details>
+    <details><summary>開いたままのアプリに戻ったら、前の画面のまま</summary>
+      <p>数秒で最新の内容に変わります。試合カードを開いたままのときは、カードを閉じてください。</p></details>
+    <details><summary>うまく開かない</summary>
+      <p><a href="https://script.google.com/macros/s/AKfycbzHToYwkEHuFJR-SHLaVdN72yGtF_O2Ye4x-EGhQwvEy7GrnKVuKdVeXai75zFXNr21wQ/exec">今までの入口</a>から開けます。困ったときは運営（清水）まで。</p></details>
+  </div>
+  <p class="small" style="text-align:center">記録されるのは「LINEの識別番号・家族名・お子さん」だけです。トークの内容や友だちリストは見えません。</p>
+</div>
+<script>
+/* LINEの中のブラウザで開いているときだけ、Safari／Chromeへの切り替えを案内する */
+if (/ Line\//i.test(navigator.userAgent)) document.getElementById("inLine").hidden = false;
+</script>
+</body>
+</html>
