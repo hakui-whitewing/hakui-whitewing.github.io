@@ -131,10 +131,25 @@ function backFromLine(q) {
   }, function () { netError(function () { location.replace(HERE + (ev ? "?ev=" + ev : "")); }); });
 }
 
+/* ホーム画面のアイコンから開いたか（ウェブアプリとして開く／アイコンに覚えさせた ?home=1） */
+function fromHome(q) {
+  if (q.get("home") === "1") return true;
+  try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch (e) { return false; }
+}
+/* Safariで普通に開いたとき：すぐには移らず、ホーム画面への追加を案内する（移ってしまうと連絡ページの方が追加されるため） */
+function showInstall(ev) {
+  try { history.replaceState(null, "", HERE + "?home=1"); } catch (e) { } // アイコンにはこのURLが覚えられる
+  showButton({
+    text: "<b>このページをホーム画面に追加してください。</b><br>画面下の「共有」（□に↑）→「ホーム画面に追加」→「追加」。<br>次からは、そのアイコンを押すだけで連絡ページが開きます。",
+    label: "このまま連絡ページを開く",
+    onclick: function () { openWithPass(ev); }
+  });
+}
 function start() {
   var q = new URLSearchParams(location.search);
   if (q.get("code") || q.get("error")) backFromLine(q);
-  else openWithPass(cleanEv(q.get("ev")));
+  else if (fromHome(q)) openWithPass(cleanEv(q.get("ev")));
+  else showInstall(cleanEv(q.get("ev")));
 }
 /* 連絡ページから「戻る」でこの画面に戻ってきたとき：もう一度開くかは本人が決める */
 window.addEventListener("pageshow", function (e) {
