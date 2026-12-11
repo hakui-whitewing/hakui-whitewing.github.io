@@ -52,6 +52,7 @@ var LS = {
   del: function (k) { try { localStorage.removeItem(k); } catch (e) { } }
 };
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function cleanH(v) { return /^[0-9a-f]{20,80}$/.test(String(v || "")) ? String(v) : ""; }
 function cleanEv(v) { return /^E[0-9a-f]{6,20}$/.test(String(v || "")) ? String(v) : ""; }
 function rand() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
 
@@ -81,9 +82,9 @@ function post(o) {
 function openPage(tk, ev) {
   location.replace(EXEC + "?tk=" + encodeURIComponent(tk) + (ev ? "&ev=" + encodeURIComponent(ev) : ""));
 }
-function goLogin(ev) {
+function goLogin(ev, mode) {
   var st = rand();
-  LS.set("ww_state", JSON.stringify({ st: st, ev: ev || "", t: Date.now() }));
+  LS.set("ww_state", JSON.stringify({ st: st, ev: ev || "", mode: mode || "", t: Date.now() }));
   location.href = AUTHORIZE + "?response_type=code&client_id=" + encodeURIComponent(CHANNEL) +
     "&redirect_uri=" + encodeURIComponent(HERE) + "&state=" + encodeURIComponent(st) +
     "&scope=" + encodeURIComponent("profile openid") + "&bot_prompt=normal";
@@ -102,8 +103,16 @@ function netError(retry) {
 }
 
 /* 2回目から：通行証 → 使い捨ての鍵 → 連絡ページ */
-function openWithPass(ev) {
+function openWithPass(ev, h) {
   var ses = LS.get("ww_ses");
+  if (!ses && h) { // ホーム画面のアプリを初めて開いた：Safariでのログインを引き継ぐ
+    wait("開いています…");
+    post({ ww: "adopt", h: h }).then(function (r) {
+      if (r && r.ok && r.tk) { if (r.ses) LS.set("ww_ses", r.ses); openPage(r.tk, ev); return; }
+      firstTime(ev); // 引き継ぎの合言葉が古い（1時間を過ぎた・使用済み）
+    }, function () { netError(function () { openWithPass(ev, h); }); });
+    return;
+  }
   if (!ses) { firstTime(ev); return; }
   wait("開いています…");
   post({ ww: "ticket", ses: ses }).then(function (r) {
@@ -126,21 +135,41 @@ function backFromLine(q) {
   wait("LINEで確認しています…");
   post({ ww: "login", code: q.get("code") }).then(function (r) {
     LS.del("ww_state");
+    if (r && r.ok && r.tk && saved.mode === "install" && !isApp()) { if (r.ses) LS.set("ww_ses", r.ses); showInstall(ev); return; } // Safariでログイン → ホーム画面への追加の案内へ
     if (r && r.ok && r.tk) { if (r.ses) LS.set("ww_ses", r.ses); openPage(r.tk, ev); return; }
     firstTime(ev, (r && r.login) ? "うまくつながりませんでした。もう一度押してください" : "LINEログインに失敗しました（" + ((r && r.error) || "不明") + "）");
   }, function () { netError(function () { location.replace(HERE + (ev ? "?ev=" + ev : "")); }); });
 }
 
 /* ホーム画面のアイコンから開いたか（ウェブアプリとして開く／アイコンに覚えさせた ?home=1） */
-function fromHome(q) {
-  if (q.get("home") === "1") return true;
-  try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch (e) { return false; }
-}
-/* Safariで普通に開いたとき：すぐには移らず、ホーム画面への追加を案内する（移ってしまうと連絡ページの方が追加されるため） */
+function isApp() { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch (e) { return false; } }
+function fromHome(q) { return q.get("home") === "1" || isApp(); }
+/* Safariで普通に開いたとき：すぐには移らず、ホーム画面への追加を案内する（移ってしまうと連絡ページの方が追加されるため）。
+ * ホーム画面のアプリはSafariと保存場所が別なので、Safariでログイン済みなら「引き継ぎの合言葉」（1時間・1回だけ）をアイコンのURLに入れておく */
 function showInstall(ev) {
   try { history.replaceState(null, "", HERE + "?home=1"); } catch (e) { } // アイコンにはこのURLが覚えられる
+  var ses = LS.get("ww_ses");
+  if (!ses) { // まだログインしていない：先にSafariでログインしてから案内する
+    showButton({
+      text: "はじめに、LINEのアカウントで本人を確認します。<br>そのあと、このページをホーム画面に追加する方法をご案内します。",
+      label: "LINEでログイン",
+      note: "初めてのときだけ、LINEの「許可する」の画面が出ます。<br>記録されるのは「LINEの識別番号・家族名・お子さん」だけです。",
+      onclick: function () { goLogin(ev, "install"); }
+    });
+    return;
+  }
+  wait("準備しています…");
+  post({ ww: "handoff", ses: ses }).then(function (r) {
+    if (r && r.ok && r.h) { try { history.replaceState(null, "", HERE + "?home=1&h=" + r.h); } catch (e) { } guide(ev, true); return; }
+    if (r && r.login) { LS.del("ww_ses"); showInstall(ev); return; } // 通行証が切れていた
+    guide(ev, false);
+  }, function () { guide(ev, false); });
+}
+function guide(ev, handed) {
   showButton({
-    text: "<b>このページをホーム画面に追加してください。</b><br>画面下の「共有」（□に↑）→「ホーム画面に追加」→「追加」。<br>次からは、そのアイコンを押すだけで連絡ページが開きます。",
+    text: "<b>このページをホーム画面に追加してください。</b><br>画面下の「共有」（□に↑）→「ホーム画面に追加」→「追加」。<br>" +
+      (handed ? "追加したら、<b>1時間以内にホーム画面のアイコンから開いてください</b>。ログインし直さずに開きます。"
+              : "次からは、そのアイコンを押すだけで連絡ページが開きます。"),
     label: "このまま連絡ページを開く",
     onclick: function () { openWithPass(ev); }
   });
@@ -148,7 +177,7 @@ function showInstall(ev) {
 function start() {
   var q = new URLSearchParams(location.search);
   if (q.get("code") || q.get("error")) backFromLine(q);
-  else if (fromHome(q)) openWithPass(cleanEv(q.get("ev")));
+  else if (fromHome(q)) openWithPass(cleanEv(q.get("ev")), cleanH(q.get("h")));
   else showInstall(cleanEv(q.get("ev")));
 }
 /* 連絡ページから「戻る」でこの画面に戻ってきたとき：もう一度開くかは本人が決める */
