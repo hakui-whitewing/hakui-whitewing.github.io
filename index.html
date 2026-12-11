@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WW連絡ページ</title>
+<meta name="apple-mobile-web-app-title" content="WW連絡ページ">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5fa8d3">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<style>
+  :root{--sax:#5fa8d3;--ink:#1d3a52;--ng:#c0392b}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#eef6fb;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif}
+  .box{max-width:420px;margin:0 auto;min-height:100%;padding:56px 24px 32px;text-align:center}
+  .logo{width:96px;height:96px;border-radius:22px;box-shadow:0 4px 14px rgba(29,58,82,.18)}
+  h1{font-size:20px;line-height:1.5;margin:18px 0 6px}
+  p{font-size:15px;line-height:1.7;margin:10px 0}
+  .small{font-size:12px;color:#557}
+  .err{color:var(--ng)}
+  .spin{display:inline-block;width:18px;height:18px;border:3px solid #bcd9ea;border-top-color:var(--sax);
+    border-radius:50%;animation:r .8s linear infinite;vertical-align:-3px;margin-right:6px}
+  @keyframes r{to{transform:rotate(360deg)}}
+  .btn{display:block;margin:22px auto 8px;max-width:300px;padding:15px 10px;border-radius:12px;
+    background:#06c755;color:#fff;font-size:17px;font-weight:bold;text-decoration:none;border:0;width:100%}
+  .btn[aria-disabled="true"]{opacity:.55}
+  .sub{display:inline-block;margin-top:14px;font-size:13px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="box">
+  <img class="logo" src="icon-180.png" alt="">
+  <h1>羽咋ホワイトウイング<br>連絡ページ</h1>
+  <div id="main" aria-live="polite"><p><span class="spin"></span>開いています…</p></div>
+</div>
+<script>
+/* 羽咋ホワイトウイング 連絡ページの入口（v72）
+ * 1回目：LINEでログイン → 通行証（180日）をこの端末に覚える
+ * 2回目から：通行証を「使い捨ての鍵」に換えて、連絡ページ（Googleのページ）をそのまま開く（ログイン画面なし）
+ * 通行証そのものはURLに載せない。名簿などのデータはこのページには入っていない。 */
+var EXEC = "https://script.google.com/macros/s/AKfycbzHToYwkEHuFJR-SHLaVdN72yGtF_O2Ye4x-EGhQwvEy7GrnKVuKdVeXai75zFXNr21wQ/exec";
+var CHANNEL = "2012102660";
+var AUTHORIZE = "https://access.line.me/oauth2/v2.1/authorize";
+var HERE = location.origin + location.pathname.replace(/index\.html$/, ""); /* LINEに登録した戻り先と1文字も違わないように */
+
+var main = document.getElementById("main");
+var LS = {
+  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) { } }
+};
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function cleanEv(v) { return /^E[0-9a-f]{6,20}$/.test(String(v || "")) ? String(v) : ""; }
+function rand() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+
+function wait(text) { main.innerHTML = '<p><span class="spin"></span>' + esc(text) + "</p>"; }
+/* ボタンの画面。押したらすぐ「確認しています」に変えて、2回目は受け付けない（12秒たったら戻す） */
+function showButton(opt) {
+  main.innerHTML = (opt.err ? '<p class="err">' + esc(opt.err) + "</p>" : "") +
+    (opt.text ? "<p>" + opt.text + "</p>" : "") +
+    '<a class="btn" id="go" href="#">' + esc(opt.label) + "</a>" +
+    (opt.note ? '<p class="small">' + opt.note + "</p>" : "") +
+    '<a class="sub" href="' + esc(EXEC) + '">うまく開かないときは、こちら（今までの入口）</a>';
+  var b = document.getElementById("go"), busy = false;
+  b.addEventListener("click", function (e) {
+    e.preventDefault(); if (busy) return; busy = true;
+    b.setAttribute("aria-disabled", "true"); b.textContent = "⟳ 確認しています…";
+    setTimeout(function () { busy = false; b.removeAttribute("aria-disabled"); b.textContent = opt.label; }, 12000);
+    opt.onclick();
+  });
+}
+
+function post(o) {
+  var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var t = setTimeout(function () { if (ctl) ctl.abort(); }, 25000);
+  return fetch(EXEC, { method: "POST", body: JSON.stringify(o), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { clearTimeout(t); return r.json(); }, function (e) { clearTimeout(t); throw e; });
+}
+function openPage(tk, ev) {
+  location.replace(EXEC + "?tk=" + encodeURIComponent(tk) + (ev ? "&ev=" + encodeURIComponent(ev) : ""));
+}
+function goLogin(ev) {
+  var st = rand();
+  LS.set("ww_state", JSON.stringify({ st: st, ev: ev || "", t: Date.now() }));
+  location.href = AUTHORIZE + "?response_type=code&client_id=" + encodeURIComponent(CHANNEL) +
+    "&redirect_uri=" + encodeURIComponent(HERE) + "&state=" + encodeURIComponent(st) +
+    "&scope=" + encodeURIComponent("profile openid") + "&bot_prompt=normal";
+}
+function firstTime(ev, err) {
+  showButton({
+    err: err,
+    text: "はじめに、LINEのアカウントで本人を確認します。<br>次からは、ホーム画面のアイコンを押すだけで開きます。",
+    label: "LINEでログイン",
+    note: "初めてのときだけ、LINEの「許可する」の画面が出ます。<br>記録されるのは「LINEの識別番号・家族名・お子さん」だけです。",
+    onclick: function () { goLogin(ev); }
+  });
+}
+function netError(retry) {
+  showButton({ err: "つながりませんでした。電波の良いところで、もう一度押してください。", label: "もう一度ためす", onclick: retry });
+}
+
+/* 2回目から：通行証 → 使い捨ての鍵 → 連絡ページ */
+function openWithPass(ev) {
+  var ses = LS.get("ww_ses");
+  if (!ses) { firstTime(ev); return; }
+  wait("開いています…");
+  post({ ww: "ticket", ses: ses }).then(function (r) {
+    if (r && r.ok && r.tk) { if (r.ses) LS.set("ww_ses", r.ses); openPage(r.tk, ev); return; }
+    if (r && r.login) { LS.del("ww_ses"); wait("LINEにつないでいます…"); goLogin(ev); return; } // 通行証が切れていた
+    netError(function () { openWithPass(ev); });
+  }, function () { netError(function () { openWithPass(ev); }); });
+}
+
+/* LINEログインから戻ってきたとき（?code=…&state=…） */
+function backFromLine(q) {
+  var saved = null; try { saved = JSON.parse(LS.get("ww_state") || "null"); } catch (e) { }
+  var ev = saved ? cleanEv(saved.ev) : "";
+  try { history.replaceState(null, "", HERE + (ev ? "?ev=" + ev : "")); } catch (e) { }
+  if (q.get("error")) { firstTime(ev, "LINEログインがキャンセルされました"); return; }
+  if (!saved || saved.st !== q.get("state")) { // 別の画面で始めたログインなど。最初からやり直してもらう
+    if (LS.get("ww_ses")) { openWithPass(ev); return; }
+    firstTime(ev, "もう一度「LINEでログイン」を押してください"); return;
+  }
+  wait("LINEで確認しています…");
+  post({ ww: "login", code: q.get("code") }).then(function (r) {
+    LS.del("ww_state");
+    if (r && r.ok && r.tk) { if (r.ses) LS.set("ww_ses", r.ses); openPage(r.tk, ev); return; }
+    firstTime(ev, (r && r.login) ? "うまくつながりませんでした。もう一度押してください" : "LINEログインに失敗しました（" + ((r && r.error) || "不明") + "）");
+  }, function () { netError(function () { location.replace(HERE + (ev ? "?ev=" + ev : "")); }); });
+}
+
+function start() {
+  var q = new URLSearchParams(location.search);
+  if (q.get("code") || q.get("error")) backFromLine(q);
+  else openWithPass(cleanEv(q.get("ev")));
+}
+/* 連絡ページから「戻る」でこの画面に戻ってきたとき：もう一度開くかは本人が決める */
+window.addEventListener("pageshow", function (e) {
+  if (!e.persisted) return;
+  showButton({ label: "連絡ページを開く", onclick: function () { openWithPass(cleanEv(new URLSearchParams(location.search).get("ev"))); } });
+});
+start();
+</script>
+</body>
+</html>
